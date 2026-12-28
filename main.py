@@ -12,7 +12,8 @@ lmd = 0.5
 eta_al = eta_al1 + eta_al2
 eta_be = eta_be1 + eta_be2
 
-numepoch = 500
+numepoch = 1000
+eps = 1e-4
 F = np.zeros(numepoch)
 
 # Local function
@@ -39,7 +40,8 @@ W_1 = W_1 + 1 if W_1 % 2 == 1 else W_1
 H_1 = round(0.25*W_1)
 F_1, T_1, X_1 = scipy.signal.stft(y, fs=fs, window='hann', nperseg=W_1, noverlap=W_1-H_1,
                                   detrend=False, return_onesided=True, boundary='zeros',
-                                  padded=True)
+                                  padded=True, scaling='spectrum')
+X_1 = X_1*np.sum(scipy.signal.get_window('hann', W_1, fftbins=True))
 
 dt = 0.02
 W_2 = round(fs*dt)
@@ -48,6 +50,7 @@ H_2 = round(0.5*W_2)
 F_2, T_2, X_2 = scipy.signal.stft(y, fs=fs, window='hann', nperseg=W_2, noverlap=W_2-H_2,
                                   detrend=False, return_onesided=True, boundary='zeros',
                                   padded=True)
+X_2 = X_2*np.sum(scipy.signal.get_window('hann', W_2, fftbins=True))
 
 # Cost matrix
 M_1 = len(F_1)
@@ -134,7 +137,7 @@ T_al = A@B@C
 
 A = scipy.sparse.diags_array((b/K)**(eta_be1/eta_be))
 B = D_be
-C = scipy.sparse.diags_array((g/I)**(eta_be2/eta_be))
+C = scipy.sparse.diags_array((g/J)**(eta_be2/eta_be))
 T_be = A@B@C
 
 g = ((1 - lmd)*eta_al2*T_al.T@I_I + lmd*eta_be2*T_be.T@I_J)/((1 - lmd)*eta_al2 + lmd*eta_be2)
@@ -142,12 +145,12 @@ g = ((1 - lmd)*eta_al2*T_al.T@I_I + lmd*eta_be2*T_be.T@I_J)/((1 - lmd)*eta_al2 +
 U_al = C_al.T @ T_al.data + eta_al1 * h_KL(T_al @ I_K, a) + eta_al2 * h_KL(T_al.T @ I_I, g)
 U_be = C_be.T @ T_be.data + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
 F_i = (1 - lmd)*U_al + lmd*U_be
-eps = 10
+eps_k = 10
 
 # remaining iterations
 for i in range(numepoch):
     F[i] = F_i
-    print("{}, i = {}, F = {}, eps = {}".format(datetime.datetime.now(), i, F[i], eps))
+    print("{}, i = {}, F = {}, eps_k = {}".format(datetime.datetime.now(), i, F[i], eps_k))
 
     A = scipy.sparse.diags_array((a / (T_al @ I_K)) ** (eta_al1 / eta_al))
     B = T_al.multiply(D_al)
@@ -165,8 +168,8 @@ for i in range(numepoch):
     U_be = C_be.T @ T_be.data + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
     F_i = (1 - lmd) * U_al + lmd * U_be
 
-    eps = np.abs((F_i - F[i])/F[i])
-    if eps < 1e-4:
+    eps_k = np.abs((F_i - F[i])/F[i])
+    if eps_k < eps:
         break
 
 # Rényi entropy evaluation
