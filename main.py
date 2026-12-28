@@ -12,7 +12,7 @@ lmd = 0.5
 eta_al = eta_al1 + eta_al2
 eta_be = eta_be1 + eta_be2
 
-numepoch = 40
+numepoch = 500
 F = np.zeros(numepoch)
 
 # Local function
@@ -58,7 +58,7 @@ M = M_1
 N = N_2
 d_t = (W_1 + W_2)/(2*H_2)
 c_t = H_1/H_2
-d_f = 4*(M_1)*(1/W_1 + 1/W_2)
+d_f = 4*(M_1 - 1)*(1/W_1 + 1/W_2)
 c_f = (M_1 - 1)/(M_2 - 1)
 I = M_1*N_1
 J = M_2*N_2
@@ -166,7 +166,7 @@ for i in range(numepoch):
     F_i = (1 - lmd) * U_al + lmd * U_be
 
     eps = np.abs((F_i - F[i])/F[i])
-    if eps < 10e-4:
+    if eps < 1e-4:
         break
 
 # Rényi entropy evaluation
