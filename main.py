@@ -80,6 +80,7 @@ for m_1 in range(M_1):
 
         s = m_1 + n*M_1
         c_1.extend((n_1/(N_1 - 1) - n/(N - 1))**2)
+        #c_1.extend((T_1[n_1] - T_2[n]) ** 2)
         row.extend(np.repeat(s_1, len(n)))
         col.extend(s)
 row = np.array(row)
@@ -92,7 +93,11 @@ c_1 = c_1[idx_sort]
 D_al = scipy.sparse.coo_matrix((np.exp(-c_1/eta_al), (row, col)), shape=(I, K))
 D_al.sum_duplicates()
 D_al = D_al.tocsr()
-C_al = -eta_al*np.log(D_al.data)
+D_al.eliminate_zeros()
+
+row_idx = np.repeat(np.arange(I), np.diff(D_al.indptr))
+col_idx = D_al.indices
+C_al = scipy.sparse.csr_array((-eta_al*np.log(D_al.data), (row_idx, col_idx)), shape=(I, K))
 
 row = []
 col = []
@@ -102,11 +107,19 @@ for m_2 in range(M_2):
         s_2 = m_2 + n_2*M_2
 
         m = np.arange(np.ceil(m_2*c_f - d_f), np.floor(m_2*c_f + d_f) + 1, dtype=int)
-        idx_valid = (m >= 0) & (m < M_1)
+        #idx_valid = (m >= 0) & (m < M_1)
+        idx_valid = (m > 0) & (m < M_1)
         m = m[idx_valid]
 
         s = m + n_2*M_1
-        c_2.extend((m_2/(M_2 - 1) - m/(M - 1))**2)
+        #c_2.extend((m_2/(M_2 - 1) - m/(M - 1))**2)
+        #c_2.extend(((F_2[m_2] - F_1[m])/50) ** 2)
+        if m_2 == 0:
+            c_2.extend((m_2/(M_2 - 1) - m/(M - 1))**2)
+        else:
+            c_2_tmp = (1200*np.log2(F_2[m_2]/F_1[m])/100)**2
+            c_2.extend(c_2_tmp)
+
         row.extend(np.repeat(s_2, len(m)))
         col.extend(s)
 row = np.array(row)
@@ -119,7 +132,11 @@ c_2 = c_2[idx_sort]
 D_be = scipy.sparse.coo_matrix((np.exp(-c_2/eta_be), (row, col)), shape=(J, K))
 D_be.sum_duplicates()
 D_be = D_be.tocsr()
-C_be = -eta_be*np.log(D_be.data)
+D_be.eliminate_zeros()
+
+row_idx = np.repeat(np.arange(J), np.diff(D_be.indptr))
+col_idx = D_be.indices
+C_be = scipy.sparse.csr_array((-eta_be*np.log(D_be.data), (row_idx, col_idx)), shape=(J, K))
 
 # Majorization-Minimization optimization
 # initial iteration
@@ -142,8 +159,8 @@ T_be = A@B@C
 
 g = ((1 - lmd)*eta_al2*T_al.T@I_I + lmd*eta_be2*T_be.T@I_J)/((1 - lmd)*eta_al2 + lmd*eta_be2)
 
-U_al = C_al.T @ T_al.data + eta_al1 * h_KL(T_al @ I_K, a) + eta_al2 * h_KL(T_al.T @ I_I, g)
-U_be = C_be.T @ T_be.data + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
+U_al = C_al.multiply(T_al).sum() + eta_al1 * h_KL(T_al @ I_K, a) + eta_al2 * h_KL(T_al.T @ I_I, g)
+U_be = C_be.multiply(T_be).sum() + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
 F_i = (1 - lmd)*U_al + lmd*U_be
 eps_k = 10
 
@@ -164,8 +181,8 @@ for i in range(numepoch):
 
     g = ((1 - lmd) * eta_al2 * T_al.T @ I_I + lmd * eta_be2 * T_be.T @ I_J) / ((1 - lmd) * eta_al2 + lmd * eta_be2)
 
-    U_al = C_al.T @ T_al.data + eta_al1 * h_KL(T_al @ I_K, a) + eta_al2 * h_KL(T_al.T @ I_I, g)
-    U_be = C_be.T @ T_be.data + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
+    U_al = C_al.multiply(T_al).sum() + eta_al1 * h_KL(T_al @ I_K, a) + eta_al2 * h_KL(T_al.T @ I_I, g)
+    U_be = C_be.multiply(T_be).sum() + eta_be1 * h_KL(T_be @ I_K, b) + eta_be2 * h_KL(T_be.T @ I_J, g)
     F_i = (1 - lmd) * U_al + lmd * U_be
 
     eps_k = np.abs((F_i - F[i])/F[i])
@@ -189,8 +206,6 @@ ax_1.set_title("Power spectrogram")
 fig_1.colorbar(im, ax=ax_1, label="PSD [dB]")
 plt.tight_layout()
 plt.show()
-
-print("Debug point")
 
 # Figure - spectrogram of X1
 Y_1_db = 20*np.log10(np.abs(X_1))
